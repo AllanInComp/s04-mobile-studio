@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b0f16" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Sector 04 — Mobile 2D + 3D Studio</title>
+<style>
+  :root {
+    --bg:#0b0f16; --panel:#131924; --panel2:#192131; --border:#273246;
+    --text:#ecf2fb; --muted:#93a4be; --accent:#3b82f6; --accent2:#e06c28; --ok:#4ade80;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    margin:0; padding:0; width:100%; max-width:100vw; overflow-x:hidden;
+    background:var(--bg); color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior-y:none;
+  }
+  button {
+    font-family:inherit; touch-action:manipulation; cursor:pointer;
+    background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:500;
+    white-space:nowrap; flex-shrink:0;
+  }
+  button.active { background:#243b61; border-color:#60a5fa; color:#fff; font-weight:700; }
+  button.spin-on { background:#3b2618; border-color:#fb923c; color:#fed7aa; font-weight:700; }
+
+  /* Top App Bar */
+  .topbar {
+    position:sticky; top:0; z-index:40;
+    background:rgba(11,15,22,0.94); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+    padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  }
+  .top-row1 { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px; }
+  .brand { font-size:13.5px; font-weight:800; letter-spacing:0.03em; display:flex; align-items:center; gap:6px; }
+  .pill-ok { font-size:10px; font-weight:700; padding:2px 6px; border-radius:99px; background:#102b1e; color:var(--ok); border:1px solid #235c3f; }
+  .mode-switch {
+    display:grid; grid-template-columns:1fr 1fr; gap:4px;
+    background:#0e131d; padding:3px; border-radius:10px; border:1px solid var(--border);
+  }
+  .mode-btn {
+    border:none; border-radius:7px; padding:8px 10px; font-size:13px; font-weight:700;
+    background:transparent; color:var(--muted); text-align:center;
+  }
+  .mode-btn.active { background:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(59,130,246,0.35); }
+
+  /* Horizontal scroll chip rows */
+  .Controls2D {
+    position:sticky; top:82px; z-index:35;
+    background:rgba(14,19,28,0.95); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border); padding:6px 0;
+  }
+  .chip-row {
+    display:flex; align-items:center; gap:5px; overflow-x:auto;
+    padding:3px 12px; scrollbar-width:none; -ms-overflow-style:none;
+  }
+  .chip-row::-webkit-scrollbar { display:none; }
+  .row-lbl { font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; margin-right:2px; flex-shrink:0; }
+
+  /* 2D Grid & Mobile Cards */
+  .grid2d {
+    width:100%;
+    padding:10px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap:10px;
+  }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; min-width:0; max-width:100%; }
+  .card-hd {
+    padding:8px 11px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0;
+  }
+  .card-title { font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:7px; min-width:0; flex:1; }
+  .card-title span.nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .btn-3d {
+    background:#172b46; border-color:#3b82f6; color:#93c5fd;
+    padding:4px 9px; font-size:11.5px; font-weight:700; border-radius:7px; flex-shrink:0;
+  }
+  .pair { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:6px; padding:8px; min-width:0; }
+  .slot { border:1px solid var(--border); border-radius:9px; overflow:hidden; background:#25292a; position:relative; min-width:0; }
+  .slot-lbl {
+    font-size:10.5px; font-weight:600; color:#d8e3f2; padding:3px 6px; text-align:center;
+    background:rgba(10,14,21,0.72); border-bottom:1px solid rgba(255,255,255,0.07);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .slot canvas { display:block; width:100%; max-width:100%; height:auto; aspect-ratio:1/1; }
+  .card-ft {
+    padding:5px 11px; font-size:10.5px; color:var(--muted); background:#0f141e;
+    border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;
+  }
+
+  /* 3D Full-Screen Mobile Studio */
+  #view3d {
+    display:none; position:fixed; left:0; right:0; top:82px; bottom:0;
+    background:#121620; z-index:30; overflow:hidden;
+  }
+  #glCanvas { width:100%; height:100%; display:block; touch-action:none; }
+  .hud3d-top {
+    position:absolute; top:8px; left:8px; right:8px;
+    display:flex; flex-direction:column; gap:6px; pointer-events:none;
+  }
+  .hud3d-row {
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+  }
+  .info-pill {
+    background:rgba(13,18,27,0.86); border:1px solid var(--border); border-radius:9px;
+    padding:5px 10px; font-size:11.5px; pointer-events:auto; max-width:68%;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .cam-strip {
+    display:flex; gap:4px; overflow-x:auto; pointer-events:auto;
+    padding:2px; scrollbar-width:none;
+  }
+  .cam-strip::-webkit-scrollbar { display:none; }
+  .cam-strip button { padding:5px 8px; font-size:11px; background:rgba(19,25,36,0.88); }
+
+  .dock3d {
+    position:absolute; left:0; right:0; bottom:0;
+    background:rgba(12,16,24,0.94); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--border);
+    padding:7px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .unit-nav { display:flex; align-items:center; gap:5px; padding:0 8px; }
+  .nav-arrow { padding:7px 11px; font-weight:800; font-size:13px; }
+  .unit-carousel {
+    display:flex; gap:5px; overflow-x:auto; flex:1; scrollbar-width:none; padding:2px 0;
+  }
+  .unit-carousel::-webkit-scrollbar { display:none; }
+  .u-pill { padding:6px 10px; font-size:12px; border-radius:8px; }
+  .u-pill.active { background:var(--accent); border-color:#93c5fd; color:#fff; font-weight:700; }
+
+  #toast3d {
+    position:absolute; top:44%; left:50%; transform:translate(-50%,-50%);
+    background:rgba(12,17,26,0.94); border:1px solid #60a5fa; color:#fff;
+    padding:10px 16px; border-radius:10px; font-size:12.5px; font-weight:600;
+    display:none; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div class="topbar" id="topbar">
+  <div class="top-row1">
+    <div class="brand">
+      <span>SECTOR 04 STUDIO</span>
+      <span class="pill-ok">32 / 32 PASS</span>
+    </div>
+    <span style="font-size:11px;color:var(--muted);" id="countBadge">32 Actors</span>
+  </div>
+  <div class="mode-switch">
+    <button class="mode-btn active" id="tab2dBtn">2D 8-Way Compare</button>
+    <button class="mode-btn" id="tab3dBtn">3D Touch Orbit</button>
+  </div>
+</div>
+
+<!-- ==================== MODE 1: 2D 8-WAY SPRITE STUDIO ==================== -->
+<div id="view2d">
+  <div class="Controls2D" id="controls2d">
+    <div class="chip-row" id="rowFilter"><span class="row-lbl">Tier</span></div>
+    <div class="chip-row" id="rowClip"><span class="row-lbl">Clip</span></div>
+    <div class="chip-row" id="rowDir">
+      <span class="row-lbl">Dir</span>
+      <button id="autoSpin2dBtn" class="spin-on" title="Auto-rotate 8 directions">↻ Spin</button>
+    </div>
+    <div class="chip-row" id="rowEnv"><span class="row-lbl">View</span></div>
+  </div>
+  <div class="grid2d" id="grid2d"></div>
+</div>
+
+<!-- ==================== MODE 2: 3D TOUCH ORBIT STUDIO ==================== -->
+<div id="view3d">
+  <canvas id="glCanvas"></canvas>
+
+  <div class="hud3d-top">
+    <div class="hud3d-row">
+      <div class="info-pill" id="info3d">Tap a unit below</div>
+      <div style="display:flex;gap:4px;pointer-events:auto;">
+        <button id="spin3dBtn" style="padding:5px 9px;font-size:11px;">↻ Spin</button>
+        <button id="shade3dBtn" style="padding:5px 9px;font-size:11px;">PBR</button>
+        <button id="bg3dBtn" style="padding:5px 9px;font-size:11px;">BG</button>
+      </div>
+    </div>
+    <div class="cam-strip">
+      <button data-cam3d="rts">3/4 RTS</button>
+      <button data-cam3d="front">Front</button>
+      <button data-cam3d="side">Side</button>
+      <button data-cam3d="back">Back</button>
+      <button data-cam3d="top">Top</button>
+    </div>
+  </div>
+
+  <div id="toast3d">Loading 3D rig...</div>
+
+  <div class="dock3d">
+    <div class="chip-row" id="rowClip3d">
+      <span class="row-lbl">Anim</span>
+      <button data-clip3d="Walk" class="active">Walk</button>
+      <button data-clip3d="Attack">Attack</button>
+      <button data-clip3d="Death">Death</button>
+      <button data-clip3d="Idle">Idle</button>
+      <button data-clip3d="Hit">Hit</button>
+      <button id="pause3dBtn">⏸</button>
+      <button id="replay3dBtn">↺</button>
+    </div>
+    <div class="unit-nav">
+      <button class="nav-arrow" id="prevUnitBtn">◀</button>
+      <div class="unit-carousel" id="carousel3d"></div>
+      <button class="nav-arrow" id="nextUnitBtn">▶</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const UNITS = [{"idx":1,"id":"gunner","name":"Marine","tier":"t1","archetype":"humanoid","flying":false,"trim":"#2D73D2","origCell":256,"cell":168,"live":{"url":"./sprites/live_gunner.webp?v=1798472513","clips":{"walk":{"row":0,"col":0,"n":8,"fps":10.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.24},"attack":{"row":3,"col":0,"n":3,"fps":12.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.24},"attack_n":{"row":5,"col":0,"n":3,"fps":12.0},"attack_s":{"row":6,"col":0,"n":3,"fps":12.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_gunner.webp?v=1798472513","deathUrl":"./sprites/meshy_gunner_death.webp?v=1798472513","pass":true},"glbUrl":"./glbs/gunner.glb?v=1798472513","glbKb":727},{"idx":2,"id":"shielder","name":"Vanguard","tier":"t1","archetype":"humanoid","flying":false,"trim":"#E2D2A8","origCell":256,"cell":168,"live":{"url":"./sprites/live_shielder.webp?v=1798472511","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.36},"attack":{"row":3,"col":0,"n":3,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":8.36},"attack_n":{"row":5,"col":0,"n":3,"fps":10.5},"attack_s":{"row":6,"col":0,"n":3,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_shielder.webp?v=1798472511","deathUrl":"./sprites/meshy_shielder_death.webp?v=1798472511","pass":true},"glbUrl":"./glbs/shielder.glb?v=1798472511","glbKb":950},{"idx":3,"id":"flamethrower","name":"Pyroclast","tier":"t1","archetype":"humanoid","flying":false,"trim":"#E06C28","origCell":256,"cell":168,"live":{"url":"./sprites/live_flamethrower.webp?v=1798472507","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.36},"attack":{"row":3,"col":0,"n":2,"fps":7.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.36},"attack_n":{"row":5,"col":0,"n":3,"fps":7.0},"attack_s":{"row":6,"col":0,"n":3,"fps":7.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_flamethrower.webp?v=1798472507","deathUrl":"./sprites/meshy_flamethrower_death.webp?v=1798472507","pass":true},"glbUrl":"./glbs/flamethrower.glb?v=1798472507","glbKb":781},{"idx":4,"id":"zapper","name":"Arc Trooper","tier":"t1","archetype":"humanoid","flying":false,"trim":"#B8A3DE","origCell":256,"cell":168,"live":{"url":"./sprites/live_zapper.webp?v=1798472506","clips":{"walk":{"row":0,"col":0,"n":8,"fps":10.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.24},"attack":{"row":3,"col":0,"n":3,"fps":12.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.24},"attack_n":{"row":5,"col":0,"n":3,"fps":12.0},"attack_s":{"row":6,"col":0,"n":3,"fps":12.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_zapper.webp?v=1798472506","deathUrl":"./sprites/meshy_zapper_death.webp?v=1798472506","pass":true},"glbUrl":"./glbs/zapper.glb?v=1798472506","glbKb":773},{"idx":5,"id":"rocketeer","name":"Rocketeer","tier":"t1","archetype":"humanoid","flying":false,"trim":"#6B8E4E","origCell":256,"cell":168,"live":{"url":"./sprites/live_rocketeer.webp?v=1798472570","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.36},"attack":{"row":3,"col":0,"n":4,"fps":12.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.36},"attack_n":{"row":5,"col":0,"n":3,"fps":12.0},"attack_s":{"row":6,"col":0,"n":3,"fps":12.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_rocketeer.webp?v=1798472570","deathUrl":"./sprites/meshy_rocketeer_death.webp?v=1798472570","pass":true},"glbUrl":"./glbs/rocketeer.glb?v=1798472570","glbKb":718},{"idx":6,"id":"sniper","name":"Marksman","tier":"t1","archetype":"humanoid","flying":false,"trim":"#2FA89B","origCell":256,"cell":168,"live":{"url":"./sprites/live_sniper.webp?v=1798472571","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.5},"idle":{"row":1,"col":0,"n":2,"fps":2.5},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.36},"attack":{"row":3,"col":0,"n":3,"fps":12.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.36},"attack_n":{"row":5,"col":0,"n":3,"fps":12.0},"attack_s":{"row":6,"col":0,"n":3,"fps":12.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_sniper.webp?v=1798472571","deathUrl":"./sprites/meshy_sniper_death.webp?v=1798472571","pass":true},"glbUrl":"./glbs/sniper.glb?v=1798472571","glbKb":711},{"idx":7,"id":"phalanx","name":"Heavy Gatling Breacher","tier":"t2","archetype":"humanoid","flying":false,"trim":"#2D73D2","origCell":320,"cell":168,"live":{"url":"./sprites/live_phalanx.webp?v=1798472587","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_phalanx.webp?v=1798472587","deathUrl":"./sprites/meshy_phalanx_death.webp?v=1798472587","pass":true},"glbUrl":"./glbs/phalanx.glb?v=1798472587","glbKb":829},{"idx":8,"id":"vanguard_paladin","name":"Vanguard Hammer-Breacher","tier":"t2","archetype":"humanoid","flying":false,"trim":"#D9A441","origCell":320,"cell":168,"live":{"url":"./sprites/live_vanguard_paladin.webp?v=1798472597","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_vanguard_paladin.webp?v=1798472597","deathUrl":"./sprites/meshy_vanguard_paladin_death.webp?v=1798472597","pass":true},"glbUrl":"./glbs/vanguard_paladin.glb?v=1798472597","glbKb":974},{"idx":9,"id":"plasma_storm","name":"Plasma-Arc Commando","tier":"t2","archetype":"humanoid","flying":false,"trim":"#E06C28","origCell":320,"cell":168,"live":{"url":"./sprites/live_plasma_storm.webp?v=1798472646","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_plasma_storm.webp?v=1798472646","deathUrl":"./sprites/meshy_plasma_storm_death.webp?v=1798472646","pass":true},"glbUrl":"./glbs/plasma_storm.glb?v=1798472646","glbKb":841},{"idx":10,"id":"ordnance_trooper","name":"Heavy Salvo Commando","tier":"t2","archetype":"humanoid","flying":false,"trim":"#6B8E4E","origCell":320,"cell":168,"live":{"url":"./sprites/live_ordnance_trooper.webp?v=1798472647","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_ordnance_trooper.webp?v=1798472647","deathUrl":"./sprites/meshy_ordnance_trooper_death.webp?v=1798472647","pass":true},"glbUrl":"./glbs/ordnance_trooper.glb?v=1798472647","glbKb":805},{"idx":11,"id":"live_wire","name":"Overcharge Arc Trooper","tier":"t2","archetype":"humanoid","flying":false,"trim":"#7E57C2","origCell":320,"cell":168,"live":{"url":"./sprites/live_live_wire.webp?v=1798472663","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_live_wire.webp?v=1798472663","deathUrl":"./sprites/meshy_live_wire_death.webp?v=1798472663","pass":true},"glbUrl":"./glbs/live_wire.glb?v=1798472663","glbKb":843},{"idx":12,"id":"gauss_marksman","name":"Phantom Gauss Marksman","tier":"t2","archetype":"humanoid","flying":false,"trim":"#2FA89B","origCell":320,"cell":168,"live":{"url":"./sprites/live_gauss_marksman.webp?v=1798472674","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_gauss_marksman.webp?v=1798472674","deathUrl":"./sprites/meshy_gauss_marksman_death.webp?v=1798472674","pass":true},"glbUrl":"./glbs/gauss_marksman.glb?v=1798472674","glbKb":812},{"idx":13,"id":"centurion_rotary_mech","name":"Centurion Rotary Mech","tier":"t3","archetype":"biped_mech","flying":false,"trim":"#2D73D2","origCell":384,"cell":168,"live":{"url":"./sprites/live_centurion_rotary_mech.webp?v=1798472742","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_centurion_rotary_mech.webp?v=1798472742","deathUrl":"./sprites/meshy_centurion_rotary_mech_death.webp?v=1798472742","pass":true},"glbUrl":"./glbs/centurion_rotary_mech.glb?v=1798472742","glbKb":758},{"idx":14,"id":"seismic_dreadnought","name":"Titan Seismic Dreadnought","tier":"t3","archetype":"biped_mech","flying":false,"trim":"#D9A441","origCell":384,"cell":168,"live":{"url":"./sprites/live_seismic_dreadnought.webp?v=1798472742","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_seismic_dreadnought.webp?v=1798472742","deathUrl":"./sprites/meshy_seismic_dreadnought_death.webp?v=1798472742","pass":true},"glbUrl":"./glbs/seismic_dreadnought.glb?v=1798472742","glbKb":644},{"idx":15,"id":"backdraft_push","name":"Pyro-Gatling Goliath","tier":"t3","archetype":"biped_mech","flying":false,"trim":"#E06C28","origCell":384,"cell":168,"live":{"url":"./sprites/live_backdraft_push.webp?v=1798472758","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_backdraft_push.webp?v=1798472758","deathUrl":"./sprites/meshy_backdraft_push_death.webp?v=1798472758","pass":true},"glbUrl":"./glbs/backdraft_push.glb?v=1798472758","glbKb":735},{"idx":16,"id":"rail_torpedo","name":"Goliath Torpedo-Mech","tier":"t3","archetype":"biped_mech","flying":false,"trim":"#6B8E4E","origCell":384,"cell":168,"live":{"url":"./sprites/live_rail_torpedo.webp?v=1798472766","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_rail_torpedo.webp?v=1798472766","deathUrl":"./sprites/meshy_rail_torpedo_death.webp?v=1798472766","pass":true},"glbUrl":"./glbs/rail_torpedo.glb?v=1798472766","glbKb":770},{"idx":17,"id":"citadel_fortress_walker","name":"Citadel Fortress Walker","tier":"t3","archetype":"quad_walker","flying":false,"trim":"#D9A441","origCell":384,"cell":168,"live":{"url":"./sprites/live_citadel_fortress_walker.webp?v=1798470052","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_citadel_fortress_walker.webp?v=1798470052","deathUrl":"./sprites/meshy_citadel_fortress_walker_death.webp?v=1798470052","pass":true},"glbUrl":"./glbs/citadel_fortress_walker.glb?v=1798470052","glbKb":1306},{"idx":18,"id":"thermal_lance","name":"Helios Thermal-Lance Stalker","tier":"t3","archetype":"quad_walker","flying":false,"trim":"#E06C28","origCell":384,"cell":168,"live":{"url":"./sprites/live_thermal_lance.webp?v=1798470047","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_thermal_lance.webp?v=1798470047","deathUrl":"./sprites/meshy_thermal_lance_death.webp?v=1798470047","pass":true},"glbUrl":"./glbs/thermal_lance.glb?v=1798470047","glbKb":1255},{"idx":19,"id":"colossus_rail_strider","name":"Colossus Rail-Strider","tier":"t3","archetype":"quad_walker","flying":false,"trim":"#2FA89B","origCell":384,"cell":168,"live":{"url":"./sprites/live_colossus_rail_strider.webp?v=1798470053","clips":{"walk":{"row":0,"col":0,"n":4,"fps":8.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":8.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":8.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_colossus_rail_strider.webp?v=1798470053","deathUrl":"./sprites/meshy_colossus_rail_strider_death.webp?v=1798470053","pass":true},"glbUrl":"./glbs/colossus_rail_strider.glb?v=1798470053","glbKb":1278},{"idx":20,"id":"scorched_earth","name":"Hellhound MLRS Tank","tier":"t3","archetype":"tracked_tank","flying":false,"trim":"#6B8E4E","origCell":384,"cell":168,"live":{"url":"./sprites/live_scorched_earth.webp?v=1798470044","clips":{"walk":{"row":0,"col":0,"n":4,"fps":10.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":10.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":10.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"walk_ne":{"row":7,"col":0,"n":4,"fps":10.5},"attack_ne":{"row":8,"col":0,"n":4,"fps":11.0},"walk_se":{"row":9,"col":0,"n":4,"fps":10.5},"attack_se":{"row":10,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_scorched_earth.webp?v=1798470044","deathUrl":"./sprites/meshy_scorched_earth_death.webp?v=1798470044","pass":true},"glbUrl":"./glbs/scorched_earth.glb?v=1798470044","glbKb":676},{"idx":21,"id":"mag_vortex_mortar","name":"Grav-Coil Artillery Tank","tier":"t3","archetype":"tracked_tank","flying":false,"trim":"#7E57C2","origCell":384,"cell":168,"live":{"url":"./sprites/live_mag_vortex_mortar.webp?v=1798470130","clips":{"walk":{"row":0,"col":0,"n":4,"fps":10.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":10.5},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":10.5},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"walk_ne":{"row":7,"col":0,"n":4,"fps":10.5},"attack_ne":{"row":8,"col":0,"n":4,"fps":11.0},"walk_se":{"row":9,"col":0,"n":4,"fps":10.5},"attack_se":{"row":10,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_mag_vortex_mortar.webp?v=1798470130","deathUrl":"./sprites/meshy_mag_vortex_mortar_death.webp?v=1798470130","pass":true},"glbUrl":"./glbs/mag_vortex_mortar.glb?v=1798470130","glbKb":707},{"idx":22,"id":"heavy_weapons_crew","name":"War-Drum VTOL Gunship","tier":"t3","archetype":"aircraft","flying":true,"trim":"#2D73D2","origCell":384,"cell":168,"live":{"url":"./sprites/live_heavy_weapons_crew.webp?v=1798471007","clips":{"walk":{"row":0,"col":0,"n":4,"fps":10.0},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":10.0},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":10.0},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"walk_ne":{"row":7,"col":0,"n":4,"fps":10.0},"attack_ne":{"row":8,"col":0,"n":4,"fps":11.0},"walk_se":{"row":9,"col":0,"n":4,"fps":10.0},"attack_se":{"row":10,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_heavy_weapons_crew.webp?v=1798471007","deathUrl":"./sprites/meshy_heavy_weapons_crew_death.webp?v=1798471007","pass":true},"glbUrl":"./glbs/heavy_weapons_crew.glb?v=1798471007","glbKb":545},{"idx":23,"id":"rail_arc_conductor","name":"Tempest Storm-Wing","tier":"t3","archetype":"aircraft","flying":true,"trim":"#7E57C2","origCell":384,"cell":168,"live":{"url":"./sprites/live_rail_arc_conductor.webp?v=1798470420","clips":{"walk":{"row":0,"col":0,"n":4,"fps":10.0},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":10.0},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":10.0},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"walk_ne":{"row":7,"col":0,"n":4,"fps":10.0},"attack_ne":{"row":8,"col":0,"n":4,"fps":11.0},"walk_se":{"row":9,"col":0,"n":4,"fps":10.0},"attack_se":{"row":10,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_rail_arc_conductor.webp?v=1798470420","deathUrl":"./sprites/meshy_rail_arc_conductor_death.webp?v=1798470420","pass":true},"glbUrl":"./glbs/rail_arc_conductor.glb?v=1798470420","glbKb":250},{"idx":24,"id":"overwatch_kite","name":"Valkyrie Stealth Striker","tier":"t3","archetype":"aircraft","flying":true,"trim":"#2FA89B","origCell":384,"cell":168,"live":{"url":"./sprites/live_overwatch_kite.webp?v=1798470475","clips":{"walk":{"row":0,"col":0,"n":4,"fps":10.0},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":14.0},"walk_n":{"row":2,"col":0,"n":4,"fps":10.0},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":10.0},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"walk_ne":{"row":7,"col":0,"n":4,"fps":10.0},"attack_ne":{"row":8,"col":0,"n":4,"fps":11.0},"walk_se":{"row":9,"col":0,"n":4,"fps":10.0},"attack_se":{"row":10,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_overwatch_kite.webp?v=1798470475","deathUrl":"./sprites/meshy_overwatch_kite_death.webp?v=1798470475","pass":true},"glbUrl":"./glbs/overwatch_kite.glb?v=1798470475","glbKb":253},{"idx":25,"id":"shambler","name":"Swarmer","tier":"enemy","archetype":"insectoid_hexapod","flying":false,"trim":"#8E1C22","origCell":256,"cell":168,"live":{"url":"./sprites/live_shambler.webp?v=1798470459","clips":{"walk":{"row":0,"col":0,"n":8,"fps":11.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.775},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.775},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_shambler.webp?v=1798470459","deathUrl":"./sprites/meshy_shambler_death.webp?v=1798470459","pass":true},"glbUrl":"./glbs/shambler.glb?v=1798470459","glbKb":310},{"idx":26,"id":"runner","name":"Skitterer","tier":"enemy","archetype":"quadruped_beast","flying":false,"trim":"#A8242A","origCell":256,"cell":168,"live":{"url":"./sprites/live_runner.webp?v=1798470469","clips":{"walk":{"row":0,"col":0,"n":8,"fps":11.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.775},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.775},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_runner.webp?v=1798470469","deathUrl":"./sprites/meshy_runner_death.webp?v=1798470469","pass":true},"glbUrl":"./glbs/runner.glb?v=1798470469","glbKb":373},{"idx":27,"id":"spitter","name":"Acid Spitter","tier":"enemy","archetype":"arachnid_spitter","flying":false,"trim":"#76942A","origCell":256,"cell":168,"live":{"url":"./sprites/live_spitter.webp?v=1798470482","clips":{"walk":{"row":0,"col":0,"n":8,"fps":11.5},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.775},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.775},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_spitter.webp?v=1798470482","deathUrl":"./sprites/meshy_spitter_death.webp?v=1798470482","pass":true},"glbUrl":"./glbs/spitter.glb?v=1798470482","glbKb":332},{"idx":28,"id":"wasp","name":"Sky-Swarm","tier":"enemy","archetype":"modular_insect_flier","flying":true,"trim":"#8E3628","origCell":256,"cell":168,"live":{"url":"./sprites/live_wasp.webp?v=1798470503","clips":{"walk":{"row":0,"col":0,"n":8,"fps":11.5},"idle":{"row":1,"col":0,"n":2,"fps":6.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":9.775},"attack":{"row":3,"col":0,"n":4,"fps":11.0},"walk_s":{"row":4,"col":0,"n":4,"fps":9.775},"attack_n":{"row":5,"col":0,"n":4,"fps":11.0},"attack_s":{"row":6,"col":0,"n":4,"fps":11.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_wasp.webp?v=1798470503","deathUrl":"./sprites/meshy_wasp_death.webp?v=1798470503","pass":true},"glbUrl":"./glbs/wasp.glb?v=1798470503","glbKb":634},{"idx":29,"id":"brute","name":"Juggernaut","tier":"enemy","archetype":"humanoid_brute","flying":false,"trim":"#A4684E","origCell":320,"cell":168,"live":{"url":"./sprites/live_brute.webp?v=1798472808","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.0},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":7.6499999999999995},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":7.6499999999999995},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_brute.webp?v=1798472808","deathUrl":"./sprites/meshy_brute_death.webp?v=1798472808","pass":true},"glbUrl":"./glbs/brute.glb?v=1798472808","glbKb":500},{"idx":30,"id":"frenzy_herald","name":"Hive Synapse","tier":"enemy","archetype":"floating_pod","flying":true,"trim":"#D92B3A","origCell":320,"cell":168,"live":{"url":"./sprites/live_frenzy_herald.webp?v=1798470517","clips":{"walk":{"row":0,"col":0,"n":8,"fps":9.0},"idle":{"row":1,"col":0,"n":2,"fps":3.0},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":7.6499999999999995},"attack":{"row":3,"col":0,"n":4,"fps":10.5},"walk_s":{"row":4,"col":0,"n":4,"fps":7.6499999999999995},"attack_n":{"row":5,"col":0,"n":4,"fps":10.5},"attack_s":{"row":6,"col":0,"n":4,"fps":10.5},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_frenzy_herald.webp?v=1798470517","deathUrl":"./sprites/meshy_frenzy_herald_death.webp?v=1798470517","pass":true},"glbUrl":"./glbs/frenzy_herald.glb?v=1798470517","glbKb":336},{"idx":31,"id":"amalgam","name":"Amalgam","tier":"enemy","archetype":"biped_boss","flying":false,"trim":"#A83228","origCell":384,"cell":168,"live":{"url":"./sprites/live_amalgam.webp?v=1798472819","clips":{"walk":{"row":0,"col":0,"n":8,"fps":7.5},"idle":{"row":1,"col":0,"n":2,"fps":3.5},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":6.375},"attack":{"row":3,"col":0,"n":4,"fps":10.0},"walk_s":{"row":4,"col":0,"n":4,"fps":6.375},"attack_n":{"row":5,"col":0,"n":4,"fps":10.0},"attack_s":{"row":6,"col":0,"n":4,"fps":10.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_amalgam.webp?v=1798472819","deathUrl":"./sprites/meshy_amalgam_death.webp?v=1798472819","pass":true},"glbUrl":"./glbs/amalgam.glb?v=1798472819","glbKb":510},{"idx":32,"id":"brood_leviathan","name":"Brood Leviathan","tier":"enemy","archetype":"winged_kaiju_boss","flying":true,"trim":"#C42B32","origCell":384,"cell":168,"live":{"url":"./sprites/live_brood_leviathan.webp?v=1798471125","clips":{"walk":{"row":0,"col":0,"n":8,"fps":7.5},"idle":{"row":1,"col":0,"n":2,"fps":3.5},"hit":{"row":1,"col":2,"n":2,"fps":12.0},"walk_n":{"row":2,"col":0,"n":4,"fps":6.375},"attack":{"row":3,"col":0,"n":4,"fps":10.0},"walk_s":{"row":4,"col":0,"n":4,"fps":6.375},"attack_n":{"row":5,"col":0,"n":4,"fps":10.0},"attack_s":{"row":6,"col":0,"n":4,"fps":10.0},"death":{"row":11,"col":0,"n":4,"fps":8.0}}},"meshy":{"url":"./sprites/meshy_brood_leviathan.webp?v=1798471125","deathUrl":"./sprites/meshy_brood_leviathan_death.webp?v=1798471125","pass":true},"glbUrl":"./glbs/brood_leviathan.glb?v=1798471125","glbKb":602}];
+
+const state = {
+  mode: '2d',
+  filter: 'all',
+  clip: 'walk',
+  dir: 'SE',
+  autoSpin2d: true,
+  biome: '#25292A',
+  zoom: 1.0,
+  unit3dIdx: 0,
+  clip3d: 'Walk',
+};
+
+const FILTERS = [
+  ['all','All 32'],['t1','T1 (6)'],['t2','T2 (6)'],['t3','T3 (12)'],['enemy','Enemies (8)'],
+  ['humanoid','Humanoids'],['biped_mech','Mechs'],['quad_walker','Walkers'],['tracked_tank','Tanks'],['aircraft','Aircraft']
+];
+const CLIPS = [['walk','Walk'],['attack','Attack'],['idle','Idle'],['hit','Hit'],['death','Death']];
+const DIRS = ['S','SE','E','NE','N','NW','W','NW_FIX'].map(x => x === 'NW_FIX' ? 'SW' : x);
+// Exact clockwise 8-way order for smooth auto-rotation!
+const COMPASS_CW = ['S','SE','E','NE','N','NW','W','SW'];
+const ENVS = [
+  ['b:#25292A','S1 Slate'],['b:#3A5036','S3 Meadow'],['b:#241A18','S7 Caldera'],
+  ['z:1','100%'],['z:0.35','35% Zoom']
+];
+
+function syncStickyOffsets() {
+  const h = document.getElementById('topbar').offsetHeight;
+  document.getElementById('controls2d').style.top = h + 'px';
+  document.getElementById('view3d').style.top = h + 'px';
+}
+window.addEventListener('resize', syncStickyOffsets);
+
+// -------------------- Lazy Image Cache for Mobile RAM Safety --------------------
+const imgCache = new Map();
+function getImg(url) {
+  if (!url) return null;
+  let im = imgCache.get(url);
+  if (!im) {
+    im = new Image();
+    im.decoding = 'async';
+    im.src = url;
+    imgCache.set(url, im);
+  }
+  return im;
+}
+
+const visibleCards = new Set();
+const cardObserver = new IntersectionObserver((entries) => {
+  entries.forEach(en => {
+    const uid = en.target.dataset.uid;
+    if (!uid) return;
+    if (en.isIntersecting) {
+      visibleCards.add(uid);
+      const u = UNITS.find(x => x.id === uid);
+      if (u) {
+        getImg(u.live?.url);
+        if (u.meshy) {
+          getImg(u.meshy.url);
+          if (u.meshy.deathUrl) getImg(u.meshy.deathUrl);
+        }
+      }
+    } else {
+      visibleCards.delete(uid);
+    }
+  });
+}, { rootMargin: '480px 0px' });
+
+function resolveClip(clip, dir) {
+  if (clip === 'idle' || clip === 'hit' || clip === 'death') {
+    return { name: clip, flip: (dir === 'W' || dir === 'SW' || dir === 'NW') };
+  }
+  const map = {
+    E:  [clip, false], W:  [clip, true],
+    N:  [clip + '_n', false], S:  [clip + '_s', false],
+    NE: [clip + '_ne', false], NW: [clip + '_ne', true],
+    SE: [clip + '_se', false], SW: [clip + '_se', true],
+  };
+  return { name: map[dir][0], flip: map[dir][1] };
+}
+const ROW_FOR = { walk:0, idle:1, hit:1, walk_n:2, attack:3, walk_s:4, attack_n:5, attack_s:6, walk_ne:7, attack_ne:8, walk_se:9, attack_se:10 };
+
+// -------------------- 2D Controls & Grid --------------------
+function build2dControls() {
+  const rf = document.getElementById('rowFilter');
+  FILTERS.forEach(([val, lbl]) => {
+    const b = document.createElement('button');
+    b.textContent = lbl;
+    if (state.filter === val) b.classList.add('active');
+    b.onclick = () => {
+      state.filter = val;
+      rf.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      render2dGrid();
+    };
+    rf.appendChild(b);
+  });
+
+  const rc = document.getElementById('rowClip');
+  CLIPS.forEach(([val, lbl]) => {
+    const b = document.createElement('button');
+    b.textContent = lbl;
+    if (state.clip === val) b.classList.add('active');
+    b.onclick = () => {
+      state.clip = val;
+      state.clip3d = val.charAt(0).toUpperCase() + val.slice(1);
+      rc.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+    };
+    rc.appendChild(b);
+  });
+
+  const rd = document.getElementById('rowDir');
+  const spinBtn = document.getElementById('autoSpin2dBtn');
+  const dirBtns = new Map();
+  spinBtn.onclick = () => {
+    state.autoSpin2d = !state.autoSpin2d;
+    spinBtn.classList.toggle('spin-on', state.autoSpin2d);
+  };
+  COMPASS_CW.forEach(d => {
+    const b = document.createElement('button');
+    b.textContent = d;
+    if (state.dir === d) b.classList.add('active');
+    b.onclick = () => {
+      state.autoSpin2d = false;
+      spinBtn.classList.remove('spin-on');
+      state.dir = d;
+      dirBtns.forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+    };
+    dirBtns.set(d, b);
+    rd.appendChild(b);
+  });
+  window._syncDirHighlight = (d) => {
+    dirBtns.forEach((btn, key) => btn.classList.toggle('active', key === d));
+  };
+
+  const re = document.getElementById('rowEnv');
+  ENVS.forEach(([code, lbl]) => {
+    const b = document.createElement('button');
+    b.textContent = lbl;
+    const isB = code.startsWith('b:');
+    const val = code.slice(2);
+    if ((isB && state.biome === val) || (!isB && String(state.zoom) === val)) b.classList.add('active');
+    b.onclick = () => {
+      if (isB) state.biome = val; else state.zoom = parseFloat(val);
+      Array.from(re.querySelectorAll('button')).forEach((btn, idx) => {
+        const c = ENVS[idx][0];
+        if (c.startsWith('b:') === isB) btn.classList.toggle('active', c === code);
+      });
+    };
+    re.appendChild(b);
+  });
+}
+
+let active2dSlots = [];
+function render2dGrid() {
+  cardObserver.disconnect();
+  visibleCards.clear();
+  active2dSlots = [];
+  const grid = document.getElementById('grid2d');
+  grid.innerHTML = '';
+
+  const list = UNITS.filter(u => {
+    if (state.filter === 'all') return true;
+    if (['t1','t2','t3','enemy'].includes(state.filter)) return u.tier === state.filter;
+    return u.archetype === state.filter;
+  });
+  document.getElementById('countBadge').textContent = `${list.length} / ${UNITS.length} Actors`;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cSize = Math.round(168 * dpr);
+
+  list.forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.uid = u.id;
+
+    const hd = document.createElement('div');
+    hd.className = 'card-hd';
+    const tt = document.createElement('div');
+    tt.className = 'card-title';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = u.trim;
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = `#${String(u.idx).padStart(2,'0')} ${u.name}`;
+    tt.append(dot, nm);
+
+    const b3d = document.createElement('button');
+    b3d.className = 'btn-3d';
+    b3d.textContent = '▶ 3D Orbit';
+    b3d.onclick = () => openUnitIn3D(UNITS.indexOf(u));
+    hd.append(tt, b3d);
+    card.appendChild(hd);
+
+    const pair = document.createElement('div');
+    pair.className = 'pair';
+    [['LIVE 2D', 'live'], ['NEW 3D→2D 8-Way', 'meshy']].forEach(([lbl, kind]) => {
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      const sl = document.createElement('div');
+      sl.className = 'slot-lbl';
+      sl.textContent = lbl;
+      const cv = document.createElement('canvas');
+      cv.width = cSize; cv.height = cSize;
+      slot.append(sl, cv);
+      pair.appendChild(slot);
+      active2dSlots.push({ cv, slot, u, kind });
+    });
+    card.appendChild(pair);
+
+    const ft = document.createElement('div');
+    ft.className = 'card-ft';
+    ft.innerHTML = `<span>${u.tier.toUpperCase()} · ${u.archetype.replace('_',' ')} · ${u.origCell}px</span><span style="color:#4ade80;font-weight:700;">3X PASS</span>`;
+    card.appendChild(ft);
+    grid.appendChild(card);
+    cardObserver.observe(card);
+  });
+}
+
+const DEATH_SEQ = [0, 1, 2, 3, 3, 3, 3];
+function draw2dSlot(entry, tSec) {
+  const { cv, slot, u, kind } = entry;
+  if (!visibleCards.has(u.id)) return;
+  slot.style.background = state.biome;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const info = u[kind];
+  if (!info) return;
+
+  const rc = resolveClip(state.clip, state.dir);
+  let im = null, row = 0, col = 0;
+  const cell = u.cell;
+
+  if (kind === 'live') {
+    const cd = info.clips[rc.name] || info.clips[state.clip] || info.clips['walk'] || info.clips['idle'];
+    if (!cd) return;
+    im = imgCache.get(info.url);
+    row = cd.row;
+    if (state.clip === 'death') {
+      const idx = DEATH_SEQ[Math.floor(tSec * 4.5) % DEATH_SEQ.length];
+      col = cd.col + Math.min(idx, Math.max(0, cd.n - 1));
+    } else {
+      col = cd.col + (Math.floor(tSec * (cd.fps || 8)) % Math.max(1, cd.n));
+    }
+  } else {
+    if (state.clip === 'death' && info.deathUrl) {
+      im = imgCache.get(info.deathUrl);
+      row = 0;
+      col = DEATH_SEQ[Math.floor(tSec * 4.5) % DEATH_SEQ.length];
+    } else {
+      im = imgCache.get(info.url);
+      const cname = rc.name;
+      row = ROW_FOR[cname] ?? 0;
+      const nf = cname.startsWith('walk') ? 8 : (cname === 'idle' || cname === 'hit' ? 2 : 4);
+      const fps = cname === 'idle' ? 2.5 : (cname.startsWith('walk') ? 9.5 : (cname === 'hit' ? 6.0 : 7.5));
+      col = (cname === 'hit' ? 2 : 0) + (Math.floor(tSec * fps) % nf);
+    }
+  }
+
+  if (!im || !im.complete || im.naturalWidth === 0) return;
+  const drawSz = cv.width * 0.90 * state.zoom;
+  ctx.save();
+  ctx.translate(cv.width * 0.5, cv.height * 0.5);
+  if (rc.flip) ctx.scale(-1, 1);
+  ctx.drawImage(im, col * cell, row * cell, cell, cell, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+  ctx.restore();
+}
+
+// -------------------- MODE 2: 3D TOUCH ORBIT VIEWER --------------------
+let threeReady = false;
+let renderer, scene3d, camera3d, controls3d, loader3d, mixer3d, activeAction3d;
+let modelGroup3d, grid3d;
+let center3d = new THREE.Vector3(0, 0.9, 0);
+let radius3d = 1.25;
+let autoSpin3d = false;
+let isPaused3d = false;
+let shadeIdx = 0;
+const SHADE_MODES = ['PBR', 'Normal', 'Clay'];
+let bgIdx = 0;
+const BG_MODES = ['#131720', '#25292A', '#3A5036', '#241A18'];
+const origMats = new Map();
+let loadSeq3d = 0;
+
+function initThreeIfNeeded() {
+  if (threeReady) return;
+  threeReady = true;
+  const canvas = document.getElementById('glCanvas');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene3d = new THREE.Scene();
+  scene3d.background = new THREE.Color(BG_MODES[0]);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene3d.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+  grid3d = new THREE.GridHelper(5, 10, 0x334155, 0x1e293b);
+  scene3d.add(grid3d);
+
+  const keyL = new THREE.DirectionalLight(0xffffff, 2.2);
+  keyL.position.set(2.5, 4.2, 3.2);
+  scene3d.add(keyL);
+  const fillL = new THREE.DirectionalLight(0x93c5fd, 0.9);
+  fillL.position.set(-3.0, 2.0, -2.0);
+  scene3d.add(fillL);
+
+  camera3d = new THREE.PerspectiveCamera(36, 1, 0.05, 100);
+  controls3d = new OrbitControls(camera3d, canvas);
+  controls3d.enableDamping = true;
+  controls3d.dampingFactor = 0.07;
+
+  modelGroup3d = new THREE.Group();
+  scene3d.add(modelGroup3d);
+
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('./draco/');
+  loader3d = new GLTFLoader();
+  loader3d.setDRACOLoader(draco);
+
+  window.addEventListener('resize', resize3d);
+  resize3d();
+}
+
+function resize3d() {
+  if (!threeReady || state.mode !== '3d') return;
+  const box = document.getElementById('view3d');
+  const w = Math.max(1, box.clientWidth);
+  const h = Math.max(1, box.clientHeight);
+  renderer.setSize(w, h, false);
+  camera3d.aspect = w / h;
+  camera3d.updateProjectionMatrix();
+}
+
+function setCam3d(preset) {
+  if (!threeReady) return;
+  const aspectBoost = Math.max(1.0, 0.84 / Math.max(0.38, camera3d.aspect));
+  const d = radius3d * 2.45 * aspectBoost;
+  const t = center3d.clone();
+  if (preset === 'front') camera3d.position.set(t.x, t.y + d * 0.08, t.z + d);
+  else if (preset === 'back') camera3d.position.set(t.x, t.y + d * 0.08, t.z - d);
+  else if (preset === 'side') camera3d.position.set(t.x + d, t.y + d * 0.08, t.z);
+  else if (preset === 'top') camera3d.position.set(t.x, t.y + d * 1.3, t.z + 0.01);
+  else camera3d.position.set(t.x + d * 0.62, t.y + d * 0.56, t.z + d * 0.72);
+  controls3d.target.copy(t);
+  controls3d.update();
+}
+
+function applyShade3d() {
+  if (!modelGroup3d) return;
+  const mode = SHADE_MODES[shadeIdx];
+  modelGroup3d.traverse(n => {
+    if (!n.isMesh) return;
+    const orig = origMats.get(n.uuid);
+    if (!orig) return;
+    if (mode === 'PBR') n.material = orig;
+    else if (mode === 'Normal') n.material = new THREE.MeshNormalMaterial({ normalMap: orig.normalMap || null });
+    else n.material = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.58, metalness: 0.12, normalMap: orig.normalMap || null });
+  });
+}
+
+let animClips3d = [];
+function playClip3d(wantedName) {
+  if (!mixer3d || !animClips3d.length) return;
+  let cl = animClips3d.find(c => (c.name || '').toLowerCase() === wantedName.toLowerCase());
+  if (!cl) cl = animClips3d.find(c => (c.name || '').toLowerCase().includes(wantedName.toLowerCase())) || animClips3d[0];
+  state.clip3d = cl.name;
+  mixer3d.stopAllAction();
+  activeAction3d = mixer3d.clipAction(cl);
+  activeAction3d.reset();
+  if (/death/i.test(cl.name)) {
+    activeAction3d.setLoop(THREE.LoopOnce, 1);
+    activeAction3d.clampWhenFinished = true;
+  } else {
+    activeAction3d.setLoop(THREE.LoopRepeat, Infinity);
+    activeAction3d.clampWhenFinished = false;
+  }
+  isPaused3d = false;
+  document.getElementById('pause3dBtn').textContent = '⏸';
+  activeAction3d.play();
+  document.querySelectorAll('[data-clip3d]').forEach(b => {
+    b.classList.toggle('active', b.dataset.clip3d.toLowerCase() === cl.name.toLowerCase());
+  });
+}
+
+async function load3dUnit(idx) {
+  initThreeIfNeeded();
+  state.unit3dIdx = (idx + UNITS.length) % UNITS.length;
+  const u = UNITS[state.unit3dIdx];
+  const mySeq = ++loadSeq3d;
+
+  document.querySelectorAll('.u-pill').forEach((b, i) => {
+    const act = i === state.unit3dIdx;
+    b.classList.toggle('active', act);
+    if (act) b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  });
+
+  const toast = document.getElementById('toast3d');
+  toast.textContent = `Loading #${String(u.idx).padStart(2,'0')} ${u.name} (${u.glbKb ? u.glbKb + ' KB' : '3D'})...`;
+  toast.style.display = 'block';
+
+  try {
+    const gltf = await new Promise((res, rej) => loader3d.load(u.glbUrl, res, undefined, rej));
+    if (mySeq !== loadSeq3d) return;
+
+    // Dispose previous GPU textures/geometries so mobile Safari never leaks WebGL RAM!
+    if (mixer3d) { mixer3d.stopAllAction(); mixer3d = null; }
+    modelGroup3d.traverse(n => {
+      if (n.isMesh) {
+        n.geometry?.dispose();
+        const m = origMats.get(n.uuid) || n.material;
+        if (m) {
+          ['map','normalMap','metalnessMap','roughnessMap','emissiveMap'].forEach(k => m[k]?.dispose());
+          m.dispose?.();
+        }
+      }
+    });
+    origMats.clear();
+    while (modelGroup3d.children.length) modelGroup3d.remove(modelGroup3d.children[0]);
+
+    const root = gltf.scene;
+    let tris = 0;
+    root.traverse(n => {
+      if (n.isMesh) {
+        origMats.set(n.uuid, n.material);
+        const g = n.geometry;
+        if (g) tris += g.index ? (g.index.count / 3) : ((g.attributes.position?.count || 0) / 3);
+      }
+    });
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const cx = (box.min.x + box.max.x) * 0.5;
+    const cz = (box.min.z + box.max.z) * 0.5;
+    root.position.set(-cx, -box.min.y, -cz);
+    modelGroup3d.add(root);
+
+    const ubox = new THREE.Box3().setFromObject(modelGroup3d);
+    const sz = new THREE.Vector3();
+    ubox.getSize(sz);
+    ubox.getCenter(center3d);
+    // Offset camera target slightly down so model sits cleanly above the bottom thumb dock!
+    center3d.y *= 0.88;
+    radius3d = Math.max(0.4, sz.length() * 0.54);
+
+    animClips3d = gltf.animations || [];
+    if (animClips3d.length) {
+      mixer3d = new THREE.AnimationMixer(root);
+      playClip3d(state.clip3d || 'Walk');
+    }
+    applyShade3d();
+    setCam3d('rts');
+    document.getElementById('info3d').textContent = `#${String(u.idx).padStart(2,'0')} ${u.name} (${u.tier.toUpperCase()}) · ${Math.round(tris/1000)}k tris`;
+  } catch (err) {
+    console.error(err);
+    document.getElementById('info3d').textContent = `Load error: ${u.name}`;
+  } finally {
+    if (mySeq === loadSeq3d) toast.style.display = 'none';
+  }
+}
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('tab2dBtn').classList.toggle('active', m === '2d');
+  document.getElementById('tab3dBtn').classList.toggle('active', m === '3d');
+  document.getElementById('view2d').style.display = m === '2d' ? 'block' : 'none';
+  document.getElementById('view3d').style.display = m === '3d' ? 'block' : 'none';
+  syncStickyOffsets();
+  if (m === '3d') {
+    initThreeIfNeeded();
+    resize3d();
+    if (!modelGroup3d.children.length) load3dUnit(state.unit3dIdx);
+  }
+}
+
+function openUnitIn3D(idx) {
+  state.clip3d = state.clip.charAt(0).toUpperCase() + state.clip.slice(1);
+  setMode('3d');
+  load3dUnit(idx);
+}
+
+// Build 3D controls & carousel
+function build3dControls() {
+  const car = document.getElementById('carousel3d');
+  UNITS.forEach((u, idx) => {
+    const b = document.createElement('button');
+    b.className = 'u-pill' + (idx === 0 ? ' active' : '');
+    b.textContent = `#${String(u.idx).padStart(2,'0')} ${u.name}`;
+    b.onclick = () => load3dUnit(idx);
+    car.appendChild(b);
+  });
+  document.getElementById('prevUnitBtn').onclick = () => load3dUnit(state.unit3dIdx - 1);
+  document.getElementById('nextUnitBtn').onclick = () => load3dUnit(state.unit3dIdx + 1);
+
+  document.querySelectorAll('[data-clip3d]').forEach(b => {
+    b.onclick = () => playClip3d(b.dataset.clip3d);
+  });
+  document.getElementById('pause3dBtn').onclick = (e) => {
+    if (!activeAction3d) return;
+    isPaused3d = !isPaused3d;
+    activeAction3d.paused = isPaused3d;
+    e.target.textContent = isPaused3d ? '▶' : '⏸';
+  };
+  document.getElementById('replay3dBtn').onclick = () => playClip3d(state.clip3d);
+
+  document.querySelectorAll('[data-cam3d]').forEach(b => {
+    b.onclick = () => setCam3d(b.dataset.cam3d);
+  });
+  document.getElementById('spin3dBtn').onclick = (e) => {
+    autoSpin3d = !autoSpin3d;
+    e.target.classList.toggle('spin-on', autoSpin3d);
+  };
+  document.getElementById('shade3dBtn').onclick = (e) => {
+    shadeIdx = (shadeIdx + 1) % SHADE_MODES.length;
+    e.target.textContent = SHADE_MODES[shadeIdx];
+    applyShade3d();
+  };
+  document.getElementById('bg3dBtn').onclick = () => {
+    bgIdx = (bgIdx + 1) % BG_MODES.length;
+    if (scene3d) scene3d.background = new THREE.Color(BG_MODES[bgIdx]);
+  };
+}
+
+document.getElementById('tab2dBtn').onclick = () => setMode('2d');
+document.getElementById('tab3dBtn').onclick = () => setMode('3d');
+
+build2dControls();
+build3dControls();
+syncStickyOffsets();
+render2dGrid();
+
+function applyUrlHash() {
+  const h = (location.hash || '').replace(/^#/, '').trim();
+  if (!h) return;
+  if (h.startsWith('3d')) {
+    const parts = h.split(':');
+    const uid = parts[1] || '';
+    const clip = parts[2] || '';
+    const idx = uid ? UNITS.findIndex(u => u.id === uid) : 0;
+    if (clip) state.clip3d = clip;
+    setMode('3d');
+    load3dUnit(idx >= 0 ? idx : 0);
+  } else if (h === '2d') {
+    setMode('2d');
+  }
+}
+window.addEventListener('hashchange', applyUrlHash);
+applyUrlHash();
+
+// Unified 60 FPS Animation Loop
+let lastMs = performance.now();
+let spinAccum = 0;
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - lastMs) * 0.001));
+  lastMs = now;
+  const tSec = now * 0.001;
+
+  if (state.mode === '2d') {
+    if (state.autoSpin2d) {
+      spinAccum += dt;
+      if (spinAccum >= 0.95) {
+        spinAccum = 0;
+        const ci = (COMPASS_CW.indexOf(state.dir) + 1) % COMPASS_CW.length;
+        state.dir = COMPASS_CW[ci];
+        window._syncDirHighlight?.(state.dir);
+      }
+    }
+    for (let i = 0; i < active2dSlots.length; i++) draw2dSlot(active2dSlots[i], tSec);
+  } else if (threeReady) {
+    if (mixer3d) mixer3d.update(dt);
+    if (autoSpin3d && modelGroup3d) modelGroup3d.rotation.y += dt * 0.85;
+    controls3d.update();
+    renderer.render(scene3d, camera3d);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
